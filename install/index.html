@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installation and usage | CCAKE</title>
+<meta name="description" content="How to install and run CCAKE.">
+<link rel="icon" href="../assets/img/mark.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800;900&family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<link rel="stylesheet" href="../assets/site.css?v=29">
+</head>
+<body>
+<nav class="bar wrap" aria-label="Main"><a class="me" href="../"><img src="../assets/img/mark.svg" alt="">CCAKE</a><a href="../install/" aria-current="page">Installation</a><a href="../publications/">Publications</a><a href="../team/">Team</a><a href="https://github.com/the-nuclear-confectionery/CCAKE">GitHub</a></nav>
+<main class="wrap sec" style="padding-top:clamp(24px,4vw,48px)">
+<h1 class="page">Installation and usage</h1>
+<p style="margin-top:16px;font-size:19px">CCAKE depends on a few libraries, so the first installation can take some time. If you have any problems, please <a href="mailto:jnorhos@illinois.edu">contact us</a>.</p>
+<p class="jump"><a href="#source">Installation</a><a href="#test">Examples</a><a href="#config">Configuration</a><a href="#eos">Equation of state</a><a href="#problems">Common problems</a></p>
+<div class="grp"><h2>Requirements</h2><ul class="list"><li>Linux</li><li>C++ compiler with support for C++17 and OpenMP, CMake 3.16 or higher, GSL, HDF5 with C++ bindings, and yaml-cpp 0.8 or higher. Kokkos 4.1 and Cabana 0.8 are installed with a script in the repository.</li><li>For the checks: Python 3 with numpy and PyYAML</li><li>For the lattice equation of state: 400 MB for the table</li></ul></div>
+<div class="grp" id="source"><h2>Installation</h2><ol class="steps">
+<li><div><h3>Install the dependencies</h3><p>On Ubuntu 24.04, use the command below. In a cluster, load the respective modules.</p><div class="code"><header><span>Terminal</span><button class="btn" data-copy="c-deps">Copy</button></header><pre id="c-deps">sudo apt-get install git cmake build-essential pkg-config wget \
+     libgsl-dev libhdf5-dev libyaml-cpp-dev</pre></div></div></li>
+<li><div><h3>Install Kokkos and Cabana</h3><p>The script builds Kokkos 4.1 and Cabana 0.8 with the changes that CCAKE needs. They can be installed in any folder where you have write permission.</p><div class="code"><header><span>Terminal</span><button class="btn" data-copy="c-kc">Copy</button></header><pre id="c-kc">git clone https://github.com/the-nuclear-confectionery/CCAKE.git
+cd CCAKE
+ci/install-deps.sh $HOME/ccake-deps</pre></div></div></li>
+<li><div><h3>Compile CCAKE</h3><p>The executable is <code>build/ccake</code>. By default it is compiled for the CPU of the machine where it is built.</p><div class="code"><header><span>Terminal</span><button class="btn" data-copy="c-ccake">Copy</button></header><pre id="c-ccake">cmake -B build -DCMAKE_PREFIX_PATH=$HOME/ccake-deps
+cmake --build build -j 4</pre></div></div></li>
+<li><div><h3>Check the build</h3><p>This step is optional. Tests labelled <code>quarantine</code> correspond to known issues and are excluded.</p><div class="code"><header><span>Terminal</span><button class="btn" data-copy="c-check">Copy</button></header><pre id="c-check">cmake -B build -DENABLE_TESTING=ON
+cmake --build build -j 4
+ctest --test-dir build -LE quarantine</pre></div></div></li>
+</ol><p style="margin-top:20px">If you want to build with GPU support, follow the instructions in the <a href="https://github.com/the-nuclear-confectionery/CCAKE#readme">README</a>. It was tested with Nvidia GPUs.</p></div>
+<div class="grp" id="test"><h2>Examples</h2><p style="margin-top:12px">The inputs of two examples are included in the repository, in <code>tests/physics</code>. The commands below are run inside the <code>CCAKE</code> folder.</p><ol class="steps">
+<li><div><h3>Gubser flow</h3><p>Viscous Gubser flow with baryon number, strangeness, and electric charge in (2+1)D, with η/s = 0.2 and a conformal equation of state, from τ = 1 to 1.6 fm/c. No equation of state table is needed.</p><div class="code"><header><span>Terminal</span><button class="btn" data-copy="c-ex1">Copy</button></header><pre id="c-ex1">mkdir -p runs/gubser &amp;&amp; cd runs/gubser
+xz -dc ../../tests/physics/gubser_bsq/initial_condition.dat.xz &gt; ic.dat
+sed &#x27;s|@INPUT:initial_condition@|ic.dat|&#x27; \
+    ../../tests/physics/gubser_bsq/config.yaml &gt; config.yaml
+../../build/ccake config.yaml output</pre></div><p style="margin-top:16px">The same case can also be run and compared with the semi-analytical solution in a single step, which requires numpy and PyYAML:</p><div class="code"><header><span>Terminal</span><button class="btn" data-copy="c-gub">Copy</button></header><pre id="c-gub">python3 tests/physics/run_check.py --ccake build/ccake \
+        --work runs/gubser-check gubser_bsq</pre></div></div></li>
+<li><div><h3>Pb+Pb event</h3><p>A single Pb+Pb event at √s<sub>NN</sub> = 5.02 TeV in (2+1)D, with TRENTo + ICCING initial conditions, the three conserved charges, shear and bulk viscosity, and the lattice QCD equation of state. The evolution starts at τ = 0.6 fm/c, and the freeze-out hypersurface at T = 150 MeV is written to the output folder.</p><div class="code"><header><span>Terminal</span><button class="btn" data-copy="c-ex2">Copy</button></header><pre id="c-ex2">mkdir -p EoS/Houston
+wget -O EoS/Houston/thermo.dat \
+     &quot;https://zenodo.org/records/6829115/files/thermo.dat?download=1&quot;
+mkdir -p runs/pbpb &amp;&amp; cd runs/pbpb
+xz -dc ../../tests/physics/pbpb_2d/densities0.dat.xz &gt; ic.dat
+sed -e &#x27;s|@INPUT:initial_condition@|ic.dat|&#x27; \
+    -e &#x27;s|@INPUT:eos@|../../EoS/Houston|&#x27; \
+    ../../tests/physics/pbpb_2d/config.yaml &gt; config.yaml
+../../build/ccake config.yaml output</pre></div></div></li>
+</ol><p style="margin-top:20px">The results are written to <code>runs/gubser/output</code> and <code>runs/pbpb/output</code>.</p></div>
+<div class="grp" id="config"><h2>Configuration</h2><p style="margin-top:12px">CCAKE needs a config file and an output folder. A good starting point is the config file of the Pb+Pb example, <code>tests/physics/pbpb_2d/config.yaml</code>, which also contains the options for jets and source terms. The number of threads is set with <code>OMP_NUM_THREADS</code>.</p><div class="code"><header><span>Terminal</span><button class="btn" data-copy="c-own">Copy</button></header><pre id="c-own">export OMP_NUM_THREADS=8
+./ccake path/to/config.yaml path/to/output</pre></div><ul class="rows cfg"><li><h3><code>initial_conditions</code></h3><p>Type and path of the initial condition, starting time, dimension, and coordinate system (hyperbolic or Cartesian).</p></li><li><h3><code>parameters</code></h3><p>Time step, smoothing lengths, Runge-Kutta order, and energy cutoff.</p></li><li><h3><code>eos</code></h3><p>Type of equation of state and path to the table.</p></li><li><h3><code>hydro</code></h3><p>Charges to evolve, and shear, bulk, and diffusion coefficients.</p></li><li><h3><code>particlization</code></h3><p>Freeze-out temperature.</p></li><li><h3><code>output</code></h3><p>Files to be printed.</p></li></ul></div>
+<div class="grp" id="eos"><h2>Equation of state</h2><p style="margin-top:12px">The equation of state is set in the <code>eos</code> section of the config file. The type can be <code>table</code>, <code>conformal</code>, <code>conformal_diagonal</code>, or <code>tanh_conformal</code>. For a table, <code>path</code> is the folder that contains <code>thermo.dat</code>, so another equation of state in the same format can be used by changing this path.</p><p style="margin-top:12px">Tables in use include the <a href="https://doi.org/10.5281/zenodo.6829115">four-dimensional lattice QCD equation of state</a> in T, μ<sub>B</sub>, μ<sub>S</sub>, and μ<sub>Q</sub>, coupled to the PDG16+ particle list, and equations of state from holography.</p><p style="margin-top:12px">The table is inverted during the evolution, which requires <code>online_inverter_enabled: true</code> in the <code>eos</code> section.</p></div>
+<div class="grp" id="problems"><h2>Common problems</h2><ul class="rows cfg"><li><h3>Kokkos or Cabana not found</h3><p>Pass the folder where they were installed with <code>-DCMAKE_PREFIX_PATH</code>.</p></li><li><h3>Illegal instruction</h3><p>The code is compiled for the CPU of the machine where it is built. If you compile and run in different nodes, use for example <code>-DCCAKE_ARCH=x86-64-v3</code>.</p></li><li><h3>File not found</h3><p>The paths in the config file are relative to the folder where <code>ccake</code> is executed. Some files in <code>input/</code> still have paths from our clusters.</p></li><li><h3>Could not read preinverted_eos_path</h3><p>Set <code>online_inverter_enabled: true</code> in the <code>eos</code> section of the config file.</p></li></ul></div>
+<div class="grp"><h2>Contact</h2><p style="margin-top:12px">If you have any questions, please <a href="mailto:jnorhos@illinois.edu">contact us</a> or open an <a href="https://github.com/the-nuclear-confectionery/CCAKE/issues">issue</a> on GitHub.</p></div>
+</main>
+<footer class="foot"><div class="wrap"><span>Part of <a href="https://github.com/the-nuclear-confectionery">The Nuclear Confectionery</a></span><span>GPL-3.0 license</span><span><a href="mailto:jnorhos@illinois.edu">Contact</a></span></div></footer>
+<script src="../assets/site.js?v=29"></script>
+</body>
+</html>
